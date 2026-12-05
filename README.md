@@ -101,7 +101,12 @@ bandit -r src/ research/
 ```
 
 ---
+## Download Executable 
 
+You can download the ready-to-run Windows single-file executable directly from the latest release:
+**[Download P2Sfer v3.1.0 Standalone EXE](https://github.com/<your-username>/P2Sfer/releases/download/v3.1.0/P2Sfer.exe)**
+
+---
 ## License
 
 Copyright (C) 2026 P2P Zero-Trust Contributors.
