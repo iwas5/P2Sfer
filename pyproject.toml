@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "p2sfer"
+version = "3.1.0"
+description = "P2Sfer — Zero-Trust P2P LAN/WAN File Transfer & Encrypted Chat (SPAKE2 + AES-256-GCM + BLAKE2b)"
+readme = "README.md"
+license = { text = "GPL-3.0-or-later" }
+requires-python = ">=3.10"
+authors = [{ name = "Your Name or GitHub Handle" }]
+keywords = ["p2p", "file-transfer", "encryption", "spake2", "aes-gcm", "zero-trust", "pyside6"]
+classifiers = [
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Programming Language :: Python :: 3",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Security :: Cryptography",
+    "Topic :: System :: Networking",
+]
+dependencies = [
+    "cryptography>=42.0.0",
+    "zstandard>=0.22.0",
+    "spake2>=0.8",
+    "tqdm>=4.66.0",
+    "PySide6>=6.7.0",
+    "qasync>=0.27.0",
+    "segno>=1.6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "hypothesis>=6.98.0",
+    "bandit>=1.7.7",
+    "pyinstaller>=6.5.0",
+]
+
+[project.scripts]
+p2sfer = "p2p_lan.cli:main"
+p2sfer-gui = "p2p_lan.gui:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

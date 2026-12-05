@@ -1,0 +1,170 @@
+{
+  "system": {
+    "cpu": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+    "logical_cores": 12,
+    "ram_GB": 16.3,
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.15.2",
+    "link_mbps_assumed": 2500.0
+  },
+  "throughput": [
+    {
+      "kind": "bin_random",
+      "size_MB": 512,
+      "rep": 0,
+      "MBps": 273.2,
+      "pct_of_link": 87.4,
+      "hash_pass_s_each_side": 0.78,
+      "wall_s": 1.874,
+      "ok": true,
+      "error": null,
+      "chunks_sent": 128,
+      "tx": {
+        "cpu_s": 2.92,
+        "rss_growth_MB": 98.6,
+        "loop_lag_max_ms": 36.5,
+        "loop_blocked_pct": 30.4
+      },
+      "rx": {
+        "cpu_s": 2.47,
+        "rss_growth_MB": 40.3,
+        "loop_lag_max_ms": 17.9,
+        "loop_blocked_pct": 8.6,
+        "ok": true,
+        "log": " Peer peer-5b7ea9dc039d verified automatically via Ed25519 TOFU.\n[Receiver] Verified and saved to: D:\\bench\\p2pbench_kisk8zfz\\rx\\src_bin_random_512.bin\n[Receiver] BLAKE2b: 0f3ef405e2df60a7ef9cd128889e471aae017e7d8a7517eb0f85f9bdfa0fd94bbb07a1db6cdb9691feb5ec33553b974e6eadd6eb410f2f6ffe37616933bd64ed"
+      }
+    },
+    {
+      "kind": "zip_random",
+      "size_MB": 512,
+      "rep": 0,
+      "MBps": 299.4,
+      "pct_of_link": 95.8,
+      "hash_pass_s_each_side": 0.77,
+      "wall_s": 1.71,
+      "ok": true,
+      "error": null,
+      "chunks_sent": 128,
+      "tx": {
+        "cpu_s": 2.52,
+        "rss_growth_MB": 72.2,
+        "loop_lag_max_ms": 25.8,
+        "loop_blocked_pct": 26.2
+      },
+      "rx": {
+        "cpu_s": 2.23,
+        "rss_growth_MB": 34.5,
+        "loop_lag_max_ms": 20.7,
+        "loop_blocked_pct": 8.3,
+        "ok": true,
+        "log": " Peer peer-5b7ea9dc039d verified automatically via Ed25519 TOFU.\n[Receiver] Verified and saved to: D:\\bench\\p2pbench_kisk8zfz\\rx\\src_zip_random_512.zip\n[Receiver] BLAKE2b: 87e0efbf2fd96572c6bcb7379be45f5baead80574add1f2b1a38a1526a53df02086f402f379fdc97a61aa2f4cd09ab1ec423233591cfc26a2aa12c69eaff1f35"
+      }
+    },
+    {
+      "kind": "log_text",
+      "size_MB": 512,
+      "rep": 0,
+      "MBps": 454.7,
+      "pct_of_link": 145.5,
+      "hash_pass_s_each_side": 0.77,
+      "wall_s": 1.126,
+      "ok": true,
+      "error": null,
+      "chunks_sent": 128,
+      "tx": {
+        "cpu_s": 2.11,
+        "rss_growth_MB": 63.0,
+        "loop_lag_max_ms": 11.5,
+        "loop_blocked_pct": 19.9
+      },
+      "rx": {
+        "cpu_s": 1.47,
+        "rss_growth_MB": 256.9,
+        "loop_lag_max_ms": 14.9,
+        "loop_blocked_pct": 13.0,
+        "ok": true,
+        "log": "y] Peer peer-5b7ea9dc039d verified automatically via Ed25519 TOFU.\n[Receiver] Verified and saved to: D:\\bench\\p2pbench_kisk8zfz\\rx\\src_log_text_512.log\n[Receiver] BLAKE2b: a69ff9e24324fb8ad9c9dfe7f82ed9c07c0100e346dd6d6f3eef09778b9e3337ca07ba78fc43e121c0bcde04ae145086053d9cd6fb4b9f3254c143d19f54c7a2"
+      }
+    },
+    {
+      "kind": "bin_random",
+      "size_MB": 2048,
+      "rep": 0,
+      "MBps": 195.6,
+      "pct_of_link": 62.6,
+      "hash_pass_s_each_side": 3.23,
+      "wall_s": 10.47,
+      "ok": true,
+      "error": null,
+      "chunks_sent": 512,
+      "tx": {
+        "cpu_s": 7.7,
+        "rss_growth_MB": 96.8,
+        "loop_lag_max_ms": 31.5,
+        "loop_blocked_pct": 34.0
+      },
+      "rx": {
+        "cpu_s": 14.09,
+        "rss_growth_MB": 56.0,
+        "loop_lag_max_ms": 26.0,
+        "loop_blocked_pct": 30.4,
+        "ok": true,
+        "log": "Peer peer-5b7ea9dc039d verified automatically via Ed25519 TOFU.\n[Receiver] Verified and saved to: D:\\bench\\p2pbench_kisk8zfz\\rx\\src_bin_random_2048.bin\n[Receiver] BLAKE2b: b1f7de179af705f7d7b99057b45cf5a675b3d83d4787efb7b79d45b5847e7d718a85e535b74bdf84ce6c44dc897466ffe9fbf3ccdcb8f0222ef83ae56dbf2005"
+      }
+    },
+    {
+      "kind": "zip_random",
+      "size_MB": 2048,
+      "rep": 0,
+      "MBps": 315.5,
+      "pct_of_link": 101.0,
+      "hash_pass_s_each_side": 3.22,
+      "wall_s": 6.491,
+      "ok": true,
+      "error": null,
+      "chunks_sent": 512,
+      "tx": {
+        "cpu_s": 10.45,
+        "rss_growth_MB": 76.2,
+        "loop_lag_max_ms": 24.3,
+        "loop_blocked_pct": 24.2
+      },
+      "rx": {
+        "cpu_s": 9.39,
+        "rss_growth_MB": 52.4,
+        "loop_lag_max_ms": 8.5,
+        "loop_blocked_pct": 4.6,
+        "ok": true,
+        "log": "Peer peer-5b7ea9dc039d verified automatically via Ed25519 TOFU.\n[Receiver] Verified and saved to: D:\\bench\\p2pbench_kisk8zfz\\rx\\src_zip_random_2048.zip\n[Receiver] BLAKE2b: 88718d6b48a588ed2f56d740f9a027c712afd120814da0c484d9aafbfd0d74757d95492d01508b55fb9dc50c17dc15d1f1280d25f1800ed08ecf8f08ce662ea2"
+      }
+    },
+    {
+      "kind": "log_text",
+      "size_MB": 2048,
+      "rep": 0,
+      "MBps": 443.9,
+      "pct_of_link": 142.0,
+      "hash_pass_s_each_side": 3.23,
+      "wall_s": 4.614,
+      "ok": true,
+      "error": null,
+      "chunks_sent": 512,
+      "tx": {
+        "cpu_s": 8.27,
+        "rss_growth_MB": 62.8,
+        "loop_lag_max_ms": 11.3,
+        "loop_blocked_pct": 20.1
+      },
+      "rx": {
+        "cpu_s": 6.08,
+        "rss_growth_MB": 1123.1,
+        "loop_lag_max_ms": 11.1,
+        "loop_blocked_pct": 10.9,
+        "ok": true,
+        "log": "] Peer peer-5b7ea9dc039d verified automatically via Ed25519 TOFU.\n[Receiver] Verified and saved to: D:\\bench\\p2pbench_kisk8zfz\\rx\\src_log_text_2048.log\n[Receiver] BLAKE2b: f50ea6e20c07e286b56b9236899be858014740e842b9b72762e938afd42dc692ec43d44ec4e250bc8f8841bfa3c5e40d4ad7cddef793919cd58a77937a13c172"
+      }
+    }
+  ],
+  "latency": {},
+  "resume": []
+}
