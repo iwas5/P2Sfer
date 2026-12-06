@@ -74,21 +74,21 @@ pip install -e .
 
 ### 2. Launch the Desktop GUI
 ```bash
-python -m p2p_lan.gui
+python -m P2Sfer.gui
 ```
 
 ### 3. Direct-WAN CLI (Zero-Relay Default)
 ```bash
 # Receiver (prints a private Ticket):
-python -m p2p_lan.cli receive --wan-direct --save-dir ./downloads
+python -m P2Sfer.cli receive --wan-direct --save-dir ./downloads
 
 # Sender (paste the Ticket):
-python -m p2p_lan.cli send ./large_archive.zip --wan-direct --ticket "<mailbox>:<5-word-code>"
+python -m P2Sfer.cli send ./large_archive.zip --wan-direct --ticket "<mailbox>:<5-word-code>"
 ```
 
 ### 4. Inspect Your NAT Type (Anonymized)
 ```bash
-python -m p2p_lan.cli nat-probe
+python -m P2Sfer.cli nat-probe
 ```
 
 ---
