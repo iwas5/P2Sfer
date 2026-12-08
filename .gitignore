@@ -17,6 +17,8 @@ env/
 # Build & packaging outputs
 build/
 dist/
+.pyinstaller_build_tmp/
+_pyinstaller_entry.py
 *.spec
 !p2p-lan.spec
 *.zip

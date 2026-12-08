@@ -1,4 +1,6 @@
-# P2Sfer
+<p align="center"><img src="assets/p2sfer_logo.png" width="128"></p>
+
+# P2P Zero-Trust Transfer
 
 **Private, zero-relay-by-default peer-to-peer file sharing, folder sync, and encrypted chat — built for massive transfers (up to 120 GB) across local LANs and real-world WAN NAT/CGNATs.**
 
@@ -67,28 +69,28 @@ Measured on Windows 11 (Python 3.15, 16 MiB payload, 100% BLAKE2b integrity veri
 
 ### 1. Install From Source
 ```bash
-git clone https://github.com/iwas5/P2Sfer.git
-cd P2Sfer
+git clone https://github.com/iwas5/p2p-zero-trust.git
+cd p2p-zero-trust
 pip install -e .
 ```
 
 ### 2. Launch the Desktop GUI
 ```bash
-python -m P2Sfer.gui
+python -m p2p_lan.gui
 ```
 
 ### 3. Direct-WAN CLI (Zero-Relay Default)
 ```bash
 # Receiver (prints a private Ticket):
-python -m P2Sfer.cli receive --wan-direct --save-dir ./downloads
+python -m p2p_lan.cli receive --wan-direct --save-dir ./downloads
 
 # Sender (paste the Ticket):
-python -m P2Sfer.cli send ./large_archive.zip --wan-direct --ticket "<mailbox>:<5-word-code>"
+python -m p2p_lan.cli send ./large_archive.zip --wan-direct --ticket "<mailbox>:<5-word-code>"
 ```
 
 ### 4. Inspect Your NAT Type (Anonymized)
 ```bash
-python -m P2Sfer.cli nat-probe
+python -m p2p_lan.cli nat-probe
 ```
 
 ---
@@ -101,12 +103,7 @@ bandit -r src/ research/
 ```
 
 ---
-## Download Executable 
 
-You can download the ready-to-run Windows single-file executable directly from the latest release:
-[Download P2Sfer v3.1.0](https://github.com/iwas5/P2Sfer/releases/tag/P2Sfer)
-
----
 ## License
 
 Copyright (C) 2026 P2P Zero-Trust Contributors.
