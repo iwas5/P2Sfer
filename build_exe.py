@@ -558,11 +558,10 @@ def build_executable(portable_only: bool = False, create_zip: bool = True) -> No
     exe_name = EXE_NAME
     icon_path = ROOT_DIR / "assets" / "p2sfer.ico"
     logo_path = ROOT_DIR / "assets" / "p2sfer_logo.png"
-    if not portable_only:
-        for asset in (icon_path, logo_path):
-            if not asset.is_file():
-                print(f"[ERROR] Required PyInstaller asset not found: {asset}")
-                raise SystemExit(1)
+    for asset in (icon_path, logo_path):
+        if not asset.is_file():
+            print(f"[ERROR] Required build asset not found: {asset}")
+            raise SystemExit(1)
 
     _force_unlock_and_clean_dist(exe_name)
 
