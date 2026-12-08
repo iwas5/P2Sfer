@@ -271,12 +271,23 @@ def _all_site_packages_dirs() -> list[Path]:
 
 def _force_unlock_and_clean_dist(exe_name: str) -> None:
     if sys.platform == "win32":
-        subprocess.run(  # nosec B603
-            ["taskkill", "/F", "/IM", f"{exe_name}.exe", "/T"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
+        sys32_taskkill = (
+            Path(os.environ.get("SystemRoot", r"C:\Windows"))
+            / "System32"
+            / "taskkill.exe"
         )
+        taskkill_exe = (
+            str(sys32_taskkill)
+            if sys32_taskkill.is_file()
+            else shutil.which("taskkill")
+        )
+        if taskkill_exe:
+            subprocess.run(  # nosec B603
+                [taskkill_exe, "/F", "/IM", f"{exe_name}.exe", "/T"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
         time.sleep(0.3)
 
     dist_root = ROOT_DIR / "dist"
@@ -547,10 +558,19 @@ if ($cert) {{
     Write-Host "[Sign] Signed $signedCount unsigned binaries; preserved $preservedCount vendor-signed binaries."
 }}
 """
-    subprocess.run(  # nosec B603
-        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
-        check=False,
+    sys32_ps = (
+        Path(os.environ.get("SystemRoot", r"C:\Windows"))
+        / "System32"
+        / "WindowsPowerShell"
+        / "v1.0"
+        / "powershell.exe"
     )
+    ps_exe = str(sys32_ps) if sys32_ps.is_file() else shutil.which("powershell")
+    if ps_exe:
+        subprocess.run(  # nosec B603
+            [ps_exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
+            check=False,
+        )
 
 
 def build_executable(portable_only: bool = False, create_zip: bool = True) -> None:
