@@ -1,0 +1,46 @@
+[
+  {
+    "profile": "Loopback Clean (0% loss, no injected delay)",
+    "size_mb": 16.0,
+    "elapsed_s": 0.606,
+    "goodput_mb_s": 26.41,
+    "packets_sent": 14318,
+    "retransmits": 0,
+    "rtx_ratio": 0.0,
+    "srtt_ms": 17.15,
+    "integrity_ok": true
+  },
+  {
+    "profile": "Regional Fiber (0.2% loss, 24ms RTT)",
+    "size_mb": 16.0,
+    "elapsed_s": 1.854,
+    "goodput_mb_s": 8.63,
+    "packets_sent": 14358,
+    "retransmits": 40,
+    "rtx_ratio": 0.0028,
+    "srtt_ms": 38.45,
+    "integrity_ok": true
+  },
+  {
+    "profile": "Mobile 4G CGNAT (1.0% loss, 56ms RTT)",
+    "size_mb": 16.0,
+    "elapsed_s": 5.028,
+    "goodput_mb_s": 3.18,
+    "packets_sent": 14526,
+    "retransmits": 208,
+    "rtx_ratio": 0.0143,
+    "srtt_ms": 95.17,
+    "integrity_ok": true
+  },
+  {
+    "profile": "Congested 4G Burst (2.5% loss, 80ms RTT)",
+    "size_mb": 16.0,
+    "elapsed_s": 12.124,
+    "goodput_mb_s": 1.32,
+    "packets_sent": 14989,
+    "retransmits": 672,
+    "rtx_ratio": 0.0448,
+    "srtt_ms": 123.31,
+    "integrity_ok": true
+  }
+]

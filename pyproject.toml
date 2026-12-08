@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "p2Sfer"
-version = "3.1.0"
+version = "3.1.1"
 description = "P2Sfer — Zero-Trust P2P LAN/WAN File Transfer & Encrypted Chat (SPAKE2 + AES-256-GCM + BLAKE2b)"
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }

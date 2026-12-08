@@ -17,6 +17,8 @@ env/
 # Build & packaging outputs
 build/
 dist/
+.pyinstaller_build_tmp/
+_pyinstaller_entry.py
 *.spec
 !p2p-lan.spec
 *.zip
@@ -43,3 +45,5 @@ research/my_network.json
 .idea/
 .DS_Store
 Thumbs.db
+
+*.spec
