@@ -1,6 +1,6 @@
 """Protocol v2 constants, security bounds, and configuration defaults."""
 
-__version__ = "3.1.0"
+__version__ = "3.1.1"
 
 PROTO_VERSION = 2
 APP_ID = b"p2p-zero-trust-lan-v2"
@@ -11,7 +11,8 @@ MDNS_SERVICE_TYPE = "_p2p-zerotrust._tcp.local."
 
 # Optional built-in WAN Relay defaults for zero-config user experience
 DEFAULT_RELAY_ADDR = ""       # e.g. "relay.yourdomain.com:8443"
-DEFAULT_RELAY_TOKEN = ""      # nosec B105 - empty default placeholder
+# Empty default placeholder.
+DEFAULT_RELAY_TOKEN = ""      # nosec B105
 DEFAULT_RELAY_FP = ""         # Optional 64-hex SHA-256 TLS cert fingerprint
 DEFAULT_RELAY_INSECURE = False
 

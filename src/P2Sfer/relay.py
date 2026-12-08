@@ -655,7 +655,7 @@ async def send_via_relay(cfg: RelayConfig, room: str, send_fn, retries: int = 0,
 
 def add_server_arguments(p: argparse.ArgumentParser):
     # The relay CLI defaults to remote reachability; RelayServer validates rooms and optional tokens.
-    p.add_argument("--listen", default="0.0.0.0", help="Bind address (default: all IPv4 interfaces).")  # nosec B104
+    p.add_argument("--listen", default="0.0.0.0", help="Bind address (default: all IPv4 interfaces).")
     p.add_argument("--port", type=int, default=DEFAULT_RELAY_PORT)
     p.add_argument("--cert", help="TLS certificate (PEM). Omit together with --key and use --no-tls for plain TCP.")
     p.add_argument("--key", help="TLS private key (PEM).")
