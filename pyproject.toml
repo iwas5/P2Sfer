@@ -3,7 +3,7 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "p2sfer"
+name = "p2Sfer"
 version = "3.1.0"
 description = "P2Sfer — Zero-Trust P2P LAN/WAN File Transfer & Encrypted Chat (SPAKE2 + AES-256-GCM + BLAKE2b)"
 readme = "README.md"
@@ -39,8 +39,8 @@ dev = [
 ]
 
 [project.scripts]
-p2sfer = "p2p_lan.cli:main"
-p2sfer-gui = "p2p_lan.gui:main"
+p2sfer = "P2Sfer.cli:main"
+p2sfer-gui = "P2Sfer.gui:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
