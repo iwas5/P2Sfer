@@ -412,12 +412,13 @@ def analyze_port_allocation(
     port_span = max(ports) - min(ports)
     pba_detected = False
     pba_block_size: int | None = None
-    for block_size in (256, 512, 1024, 2048, 4096):
-        blocks = {p // block_size for p in ports}
-        if len(blocks) == 1:
-            pba_detected = True
-            pba_block_size = block_size
-            break
+    if mapping_behavior != "ENDPOINT_INDEPENDENT_CONE" and preserved_ratio < 0.8:
+        for block_size in (256, 512, 1024, 2048, 4096):
+            blocks = {p // block_size for p in ports}
+            if len(blocks) == 1:
+                pba_detected = True
+                pba_block_size = block_size
+                break
 
     # Classify & recommend PRASP strategy
     if mapping_behavior == "ENDPOINT_INDEPENDENT_CONE":
@@ -716,6 +717,7 @@ def main() -> int:
 
     if args.echo_target:
         host_part, _, port_part = args.echo_target.rpartition(":")
+        host_part = host_part.strip("[]")
         if host_part and port_part.isdigit():
             print(f"[4/4] Running ethical UDP burst sweep against {args.echo_target}...")
             rates = [25, 50, 100, 200, 400, 800]
