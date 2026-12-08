@@ -196,6 +196,9 @@ async def test_v2_wrong_protocol_version_rejected_clearly_and_rate_limited(tmp_p
             await _send_raw_handshake(writer, b"\x01" + os.urandom(16) + b"fake_spake_msg")
             reply = await _recv_raw_handshake(reader)
             assert b"UNSUPPORTED_VERSION" in reply
+            assert b"peer protocol v1" in reply
+            assert b"local P2Sfer v3.1.0 requires protocol v2" in reply
+            assert b"Update both P2Sfer installations" in reply
         finally:
             writer.close()
             await writer.wait_closed()

@@ -23,6 +23,7 @@ import ipaddress
 import logging
 import secrets
 import socket
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -30,6 +31,7 @@ from typing import Any, Callable
 from .nat_punch import (
     NatProfile,
     PunchStats,
+    _profile_nat_sync,
     execute_prasp_punch,
     profile_local_nat,
 )
@@ -94,6 +96,122 @@ class _TcpCandidate:
     host: str
     port: int
     priority: int
+
+
+@dataclass(frozen=True)
+class _NetworkPrewarmEntry:
+    local_ip: str
+    lan_ipv4: tuple[str, ...]
+    global_ipv6: tuple[str, ...]
+    nat_profile: NatProfile
+    ipv6_udp_available: bool
+    created_at: float
+
+
+class NetworkPrewarmCache:
+    def __init__(self, ttl_seconds: float = 150.0) -> None:
+        if ttl_seconds <= 0:
+            raise ValueError("Network prewarm cache TTL must be positive.")
+        self.ttl_seconds = ttl_seconds
+        self._entry: _NetworkPrewarmEntry | None = None
+        self._lock = threading.Lock()
+
+    def get(
+        self, local_ip: str, *, now: float | None = None
+    ) -> _NetworkPrewarmEntry | None:
+        timestamp = time.monotonic() if now is None else now
+        with self._lock:
+            entry = self._entry
+            if entry is None:
+                return None
+            if entry.local_ip != local_ip or timestamp - entry.created_at >= self.ttl_seconds:
+                self._entry = None
+                return None
+            return entry
+
+    def put(
+        self,
+        local_ip: str,
+        lan_ipv4: list[str],
+        global_ipv6: list[str],
+        nat_profile: NatProfile,
+        *,
+        now: float | None = None,
+    ) -> None:
+        timestamp = time.monotonic() if now is None else now
+        cached_profile = NatProfile(
+            mapping_type=nat_profile.mapping_type,
+            dominant_stride=nat_profile.dominant_stride,
+            pba_block_start=nat_profile.pba_block_start,
+            pba_block_size=nat_profile.pba_block_size,
+        )
+        entry = _NetworkPrewarmEntry(
+            local_ip=local_ip,
+            lan_ipv4=tuple(lan_ipv4),
+            global_ipv6=tuple(global_ipv6),
+            nat_profile=cached_profile,
+            ipv6_udp_available=bool(nat_profile.ipv6_ip),
+            created_at=timestamp,
+        )
+        with self._lock:
+            self._entry = entry
+
+    def invalidate(self) -> None:
+        with self._lock:
+            self._entry = None
+
+
+NETWORK_PREWARM_CACHE = NetworkPrewarmCache()
+
+
+def _detect_primary_lan_ip() -> str:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("10.255.255.255", 1))
+            ip = sock.getsockname()[0]
+            return ip if not ip.startswith(("127.", "169.254.")) else ""
+    except OSError as exc:
+        logger.debug("LAN IP cache key detection skipped: %s", exc)
+        return ""
+
+
+def _probe_network_prewarm_sync() -> tuple[list[str], list[str], NatProfile]:
+    lan_ipv4, global_ipv6 = _collect_local_tcp_ips()
+    v4_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    v6_sock: socket.socket | None = None
+    try:
+        v4_sock.bind(("", 0))
+        try:
+            v6_sock = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+            v6_sock.bind(("::", 0))
+        except OSError as exc:
+            logger.debug("Prewarm IPv6 UDP socket unavailable: %s", exc)
+            if v6_sock is not None:
+                v6_sock.close()
+                v6_sock = None
+        nat_profile = _profile_nat_sync(v4_sock, v6_sock, enable_stun=True)
+        return lan_ipv4, global_ipv6, nat_profile
+    finally:
+        v4_sock.close()
+        if v6_sock is not None:
+            v6_sock.close()
+
+
+async def prewarm_network_cache() -> None:
+    local_ip = await asyncio.to_thread(_detect_primary_lan_ip)
+    if NETWORK_PREWARM_CACHE.get(local_ip) is not None:
+        return
+    try:
+        lan_ipv4, global_ipv6, nat_profile = await asyncio.to_thread(
+            _probe_network_prewarm_sync
+        )
+    except OSError as exc:
+        logger.info("Network prewarm probe unavailable: %s", exc)
+        return
+    if await asyncio.to_thread(_detect_primary_lan_ip) != local_ip:
+        logger.info("Network changed during prewarm; discarding stale network results.")
+        return
+    NETWORK_PREWARM_CACHE.put(local_ip, lan_ipv4, global_ipv6, nat_profile)
 
 
 def _collect_local_tcp_ips() -> tuple[list[str], list[str]]:
@@ -491,7 +609,23 @@ async def establish_direct_wan_connection(
 
     # Step 1: Profile local NAT on real UDP punch sockets + open dual-stack TCP listeners
     emit("Profiling local NAT & network interfaces...")
-    local_nat, v4_udp_sock, v6_udp_sock = await profile_local_nat(enable_stun=enable_stun)
+    local_ip = await asyncio.to_thread(_detect_primary_lan_ip)
+    prewarmed = NETWORK_PREWARM_CACHE.get(local_ip)
+    if prewarmed is None:
+        local_nat, v4_udp_sock, v6_udp_sock = await profile_local_nat(
+            enable_stun=enable_stun
+        )
+        lan_v4, global_v6 = await asyncio.to_thread(_collect_local_tcp_ips)
+        if enable_stun and await asyncio.to_thread(_detect_primary_lan_ip) == local_ip:
+            NETWORK_PREWARM_CACHE.put(local_ip, lan_v4, global_v6, local_nat)
+    else:
+        local_nat, v4_udp_sock, v6_udp_sock = await profile_local_nat(
+            enable_stun=enable_stun,
+            cached_profile=prewarmed.nat_profile if enable_stun else None,
+            skip_ipv6_probe=enable_stun and not prewarmed.ipv6_udp_available,
+        )
+        lan_v4 = list(prewarmed.lan_ipv4)
+        global_v6 = list(prewarmed.global_ipv6)
 
     inbound_tcp_q: asyncio.Queue[tuple[asyncio.StreamReader, asyncio.StreamWriter]] = (
         asyncio.Queue(maxsize=32)
@@ -509,7 +643,6 @@ async def establish_direct_wan_connection(
         tcp_servers, v4_tcp_port, v6_tcp_port = await _start_dual_stack_tcp_listeners(
             _on_inbound_tcp
         )
-        lan_v4, global_v6 = _collect_local_tcp_ips()
         if v4_tcp_port > 0:
             for ip in lan_v4:
                 tcp_cands_raw.append(["lan", ip, v4_tcp_port])

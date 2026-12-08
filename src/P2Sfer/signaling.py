@@ -30,11 +30,13 @@ import ssl
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Any
-from urllib.parse import urlparse
+from typing import Any, AsyncIterator, Callable
+from urllib.parse import quote, urlparse
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from .config import __version__
 
 logger = logging.getLogger("P2Sfer.signaling")
 
@@ -46,9 +48,55 @@ MAX_CARD_BYTES = 4096
 CARD_MAX_AGE_SECONDS = 300
 DEFAULT_NTFY_BASE_URL = "https://ntfy.sh"
 NTFY_TOPIC_PREFIX = "p2pzt2-"
+LEGACY_APP_VERSION = "3.1.0"
 
 # In-process loopback bus for instant zero-network unit testing and dual-instance local runs
 _IN_PROCESS_BUS: dict[str, dict[str, str]] = {}
+
+
+async def _iter_http_body(
+    reader: asyncio.StreamReader, headers: dict[str, str]
+) -> AsyncIterator[bytes]:
+    transfer_encoding = headers.get("transfer-encoding", "").lower()
+    if "chunked" in transfer_encoding:
+        while True:
+            size_line = await reader.readline()
+            if not size_line:
+                raise ConnectionError("Signaling stream ended before an HTTP chunk.")
+            try:
+                chunk_size = int(size_line.split(b";", 1)[0].strip(), 16)
+            except ValueError as exc:
+                raise ConnectionError("Invalid HTTP chunk in signaling stream.") from exc
+            if chunk_size == 0:
+                while True:
+                    trailer = await reader.readline()
+                    if trailer in (b"", b"\r\n", b"\n"):
+                        return
+            if chunk_size > 1024 * 1024:
+                raise ConnectionError("Oversized HTTP chunk in signaling stream.")
+            chunk = await reader.readexactly(chunk_size)
+            if await reader.readexactly(2) != b"\r\n":
+                raise ConnectionError("Invalid HTTP chunk delimiter in signaling stream.")
+            yield chunk
+    elif "content-length" in headers:
+        try:
+            remaining = int(headers["content-length"])
+        except ValueError as exc:
+            raise ConnectionError("Invalid signaling stream Content-Length.") from exc
+        if remaining < 0:
+            raise ConnectionError("Invalid negative signaling stream Content-Length.")
+        while remaining:
+            chunk = await reader.read(min(65536, remaining))
+            if not chunk:
+                raise ConnectionError("Signaling stream ended before Content-Length.")
+            remaining -= len(chunk)
+            yield chunk
+    else:
+        while True:
+            chunk = await reader.read(65536)
+            if not chunk:
+                return
+            yield chunk
 
 
 @dataclass(frozen=True)
@@ -77,19 +125,30 @@ class WanTicket:
         cleaned = raw_ticket.strip()
         if ":" not in cleaned:
             raise ValueError(
-                "Invalid WAN ticket format. Expected '<32-hex-mailbox>:<pairing-code>'."
+                "Unsupported WAN ticket format. Expected "
+                "'<32-hex-mailbox-id>:<5-word-pairing-code>'. "
+                "Ask the sender to regenerate a P2Sfer WAN ticket."
             )
         mailbox_id, pairing_code = cleaned.split(":", 1)
         mailbox_id = mailbox_id.strip().lower()
         pairing_code = cls._normalize_code(pairing_code)
         if len(mailbox_id) != 32:
-            raise ValueError("Mailbox ID must be a 32-character hex string (128 bits).")
+            raise ValueError(
+                "Incompatible WAN ticket: mailbox ID must be 32 hexadecimal characters. "
+                "Ask the sender to regenerate the ticket."
+            )
         try:
             bytes.fromhex(mailbox_id)
         except ValueError as exc:
-            raise ValueError("Mailbox ID contains non-hex characters.") from exc
+            raise ValueError(
+                "Incompatible WAN ticket: mailbox ID contains non-hex characters. "
+                "Ask the sender to regenerate the ticket."
+            ) from exc
         if not pairing_code:
-            raise ValueError("Pairing code inside WAN ticket cannot be empty.")
+            raise ValueError(
+                "Incompatible WAN ticket: pairing code is empty. "
+                "Ask the sender to regenerate the ticket."
+            )
         return cls(mailbox_id=mailbox_id, pairing_code=pairing_code)
 
 
@@ -363,6 +422,105 @@ class SignalingChannel:
                 logger.debug("Skipping non-card broker event: %s", exc)
         return status, tokens
 
+    async def _https_stream(
+        self,
+        topic: str,
+        on_token: Callable[[str], None],
+        should_stop: Callable[[], bool],
+    ) -> int:
+        parsed = urlparse(self.broker_base_url)
+        if parsed.scheme != "https" or not parsed.hostname:
+            raise ValueError("Signaling broker URL must use HTTPS.")
+        port = parsed.port or 443
+        host = parsed.hostname
+        host_header = f"[{host}]" if ":" in host else host
+        if port != 443:
+            host_header = f"{host_header}:{port}"
+        base_path = quote(parsed.path.rstrip("/"), safe="/%")
+        path = f"{base_path}/{topic}/json?since=all"
+        request = (
+            f"GET {path} HTTP/1.1\r\n"
+            f"Host: {host_header}\r\n"
+            "User-Agent: p2p-zero-trust/2.1\r\n"
+            "Accept: application/x-ndjson\r\n"
+            "Connection: keep-alive\r\n\r\n"
+        ).encode("ascii")
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(
+                host,
+                port,
+                ssl=self._ssl_ctx,
+                server_hostname=host,
+            ),
+            timeout=self.http_timeout,
+        )
+        try:
+            writer.write(request)
+            await asyncio.wait_for(writer.drain(), timeout=self.http_timeout)
+            status_line = await asyncio.wait_for(
+                reader.readline(), timeout=self.http_timeout
+            )
+            status_parts = status_line.decode("ascii", errors="replace").split(" ", 2)
+            if len(status_parts) < 2 or not status_parts[0].startswith("HTTP/"):
+                raise ConnectionError("Invalid HTTP status from signaling broker.")
+            try:
+                status = int(status_parts[1])
+            except ValueError as exc:
+                raise ConnectionError("Invalid HTTP status from signaling broker.") from exc
+            header_bytes = await asyncio.wait_for(
+                reader.readuntil(b"\r\n\r\n"), timeout=self.http_timeout
+            )
+            headers: dict[str, str] = {}
+            for line in header_bytes.split(b"\r\n"):
+                if b":" in line:
+                    name, value = line.split(b":", 1)
+                    headers[name.decode("ascii", errors="ignore").lower()] = (
+                        value.decode("latin-1").strip()
+                    )
+            if status != 200:
+                return status
+
+            def _consume_line(line: bytes) -> None:
+                if not line.strip():
+                    return
+                try:
+                    event = json.loads(line.decode("utf-8"))
+                    message = event.get("message", "") if isinstance(event, dict) else ""
+                    inner = json.loads(message) if isinstance(message, str) else message
+                    if (
+                        isinstance(inner, dict)
+                        and inner.get("r") == self.peer_role
+                        and isinstance(inner.get("c"), str)
+                    ):
+                        on_token(inner["c"])
+                except (UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+                    logger.debug("Skipping non-card signaling stream event: %s", exc)
+
+            pending = bytearray()
+            async for chunk in _iter_http_body(reader, headers):
+                pending.extend(chunk)
+                while b"\n" in pending:
+                    line, _, remainder = pending.partition(b"\n")
+                    pending = bytearray(remainder)
+                    if len(line) > MAX_CARD_BYTES * 8:
+                        logger.debug("Discarding oversized signaling stream event.")
+                    else:
+                        _consume_line(line.rstrip(b"\r"))
+                    if should_stop():
+                        return status
+                if len(pending) > MAX_CARD_BYTES * 8:
+                    logger.debug("Discarding oversized signaling stream line.")
+                    pending.clear()
+            if pending:
+                _consume_line(bytes(pending).rstrip(b"\r"))
+            return status
+        finally:
+            writer.close()
+            try:
+                await asyncio.wait_for(writer.wait_closed(), timeout=0.5)
+            except (OSError, asyncio.TimeoutError) as exc:
+                logger.debug("HTTPS signaling stream close ignored: %s", exc)
+
     def _broadcast_lan_sync(self, card_token: str) -> None:
         target_port = (
             SIGNAL_LAN_PORT_OFFER if self.role == "OFFER" else SIGNAL_LAN_PORT_ANSWER
@@ -397,7 +555,9 @@ class SignalingChannel:
         Stops publishing immediately after peer card is decrypted and validated.
         """
         keys = await self.prepare_keys()
-        local_token = encrypt_card(keys, self.ticket.mailbox_id, self.role, local_payload)
+        local_card = dict(local_payload)
+        local_card["app_ver"] = __version__
+        local_token = encrypt_card(keys, self.ticket.mailbox_id, self.role, local_card)
 
         # 1. Register immediately on in-process bus (instant for local dual-instance tests)
         bus_slot = _IN_PROCESS_BUS.setdefault(self.ticket.mailbox_id, {})
@@ -411,6 +571,9 @@ class SignalingChannel:
                 return
             decoded = decrypt_card(keys, self.ticket.mailbox_id, self.peer_role, token)
             if decoded is not None and not peer_payload_fut.done():
+                app_ver = decoded.get("app_ver")
+                if not isinstance(app_ver, str) or not app_ver.strip():
+                    decoded["app_ver"] = LEGACY_APP_VERSION
                 peer_payload_fut.set_result(decoded)
 
         # Check if peer already arrived in-process
@@ -450,7 +613,7 @@ class SignalingChannel:
                         logger.debug("LAN UDP socket close ignored: %s", close_exc)
                 logger.debug("LAN UDP signaling bind on %d skipped: %s", listen_port, exc)
 
-        # 3. Background publisher + poller loops
+        # 3. Background publisher + streaming receiver with polling fallback
         topic = f"{NTFY_TOPIC_PREFIX}{self.ticket.mailbox_id}"
         stop_event = asyncio.Event()
 
@@ -467,11 +630,11 @@ class SignalingChannel:
                     )
                 await asyncio.sleep(0.25)
 
-        async def _https_loop() -> None:
+        async def _https_publish_loop() -> None:
             if not self.enable_https:
                 return
             published_once = False
-            poll_interval = 2.0
+            publish_interval = 1.0
             last_publish = 0.0
             while not stop_event.is_set() and not peer_payload_fut.done():
                 now = time.monotonic()
@@ -483,34 +646,59 @@ class SignalingChannel:
                         if status == 200:
                             published_once = True
                             last_publish = now
+                            publish_interval = 12.0
                         elif status == 429:
-                            poll_interval = min(12.0, poll_interval * 2.0)
+                            publish_interval = min(12.0, publish_interval * 2.0)
                     except Exception as exc:
                         logger.debug("HTTPS signaling publish failed: %s", exc)
+                        publish_interval = min(12.0, publish_interval * 2.0)
+                await asyncio.sleep(publish_interval)
 
-                if peer_payload_fut.done():
-                    return
+        async def _https_receive_loop() -> None:
+            if not self.enable_https or peer_payload_fut.done():
+                return
 
+            try:
+                status = await self._https_stream(
+                    topic, _try_accept_token, peer_payload_fut.done
+                )
+                logger.debug(
+                    "HTTPS signaling stream ended with status %d; falling back to polling.",
+                    status,
+                )
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.info("HTTPS signaling stream unavailable; falling back to polling: %s", exc)
+
+            poll_interval = 2.0
+            while not stop_event.is_set() and not peer_payload_fut.done():
                 try:
                     status, tokens = await loop.run_in_executor(
                         self._executor, self._https_poll_sync, topic
                     )
                     if status == 429:
                         poll_interval = min(12.0, poll_interval * 2.0)
-                    else:
+                    elif status == 200:
                         for tok in reversed(tokens):
                             _try_accept_token(tok)
                             if peer_payload_fut.done():
                                 return
+                        poll_interval = 2.0
+                    else:
+                        poll_interval = min(12.0, poll_interval * 1.5)
+                except asyncio.CancelledError:
+                    raise
                 except Exception as exc:
                     logger.debug("HTTPS signaling poll failed: %s", exc)
+                    poll_interval = min(12.0, poll_interval * 1.5)
 
                 jitter = 0.85 + (secrets.randbelow(30) / 100.0)
                 await asyncio.sleep(poll_interval * jitter)
-                poll_interval = min(8.0, poll_interval * 1.35)
 
         local_task = asyncio.create_task(_local_poll_loop())
-        https_task = asyncio.create_task(_https_loop())
+        https_publish_task = asyncio.create_task(_https_publish_loop())
+        https_receive_task = asyncio.create_task(_https_receive_loop())
 
         try:
             result = await asyncio.wait_for(peer_payload_fut, timeout=timeout)
@@ -523,8 +711,14 @@ class SignalingChannel:
         finally:
             stop_event.set()
             local_task.cancel()
-            https_task.cancel()
-            await asyncio.gather(local_task, https_task, return_exceptions=True)
+            https_publish_task.cancel()
+            https_receive_task.cancel()
+            await asyncio.gather(
+                local_task,
+                https_publish_task,
+                https_receive_task,
+                return_exceptions=True,
+            )
             if lan_transport is not None:
                 lan_transport.close()
             self._executor.shutdown(wait=False, cancel_futures=True)

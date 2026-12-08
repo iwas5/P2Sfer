@@ -14,10 +14,12 @@ import bisect
 import logging
 import weakref
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from tqdm import tqdm
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from .config import (
+    __version__,
     PROTO_VERSION,
     CHUNK_SIZE,
     CHUNK_DIGEST_SIZE,
@@ -90,6 +92,14 @@ _LOOP_PART_LOCKS: weakref.WeakKeyDictionary[
 ] = weakref.WeakKeyDictionary()
 _COMPLETED_TRANSFERS: dict[tuple[str, int, str], str] = {}
 _DEFAULT_RATE_LIMITER = RateLimiter()
+_LEGACY_APP_VERSION = "3.1.0"
+
+
+def _peer_app_version(message: dict[str, Any]) -> str:
+    app_version = message.get("app_ver")
+    if isinstance(app_version, str) and app_version.strip() and len(app_version) <= 32:
+        return app_version.strip()
+    return _LEGACY_APP_VERSION
 
 
 def _get_handshake_semaphore() -> asyncio.Semaphore:
@@ -741,7 +751,11 @@ async def send_file_session(
 
         peer_msg = await _recv_raw_handshake(reader)
         if peer_msg.startswith(b"UNSUPPORTED_VERSION"):
-            raise RuntimeError(peer_msg.decode("utf-8", errors="replace"))
+            details = peer_msg.decode("utf-8", errors="replace")
+            raise RuntimeError(
+                f"Protocol mismatch: local P2Sfer v{__version__} uses protocol "
+                f"v{PROTO_VERSION}; {details} Update both P2Sfer installations."
+            )
         async with _get_handshake_semaphore():
             keys = await asyncio.to_thread(
                 finalize_pake_session, spake, peer_msg, session_id, PROTO_VERSION
@@ -762,6 +776,7 @@ async def send_file_session(
             {
                 "verify": "SENDER_OK",
                 "proto_ver": PROTO_VERSION,
+                "app_ver": __version__,
                 "pub_key": pub_hex,
                 "sig": sig_hex,
                 "path_label": path_label,
@@ -779,6 +794,8 @@ async def send_file_session(
 
         if confirm.get("verify") != "RECEIVER_OK":
             raise PermissionError("Receiver key confirmation failed.")
+        peer_app_ver = _peer_app_version(confirm)
+        logger.info("Authenticated receiver app version: %s", peer_app_ver)
 
         peer_pub_hex = confirm.get("pub_key")
         peer_sig_hex = confirm.get("sig")
@@ -1258,11 +1275,16 @@ async def handle_receiver_session(
             raise ValueError("Invalid SPAKE2 initialization payload.")
 
         if proto_ver != PROTO_VERSION:
+            mismatch = (
+                f"UNSUPPORTED_VERSION: peer protocol v{proto_ver}; local P2Sfer "
+                f"v{__version__} requires protocol v{PROTO_VERSION}. "
+                "Update both P2Sfer installations."
+            )
             await _send_raw_handshake(
                 writer,
-                f"UNSUPPORTED_VERSION: peer sent {proto_ver}, receiver requires {PROTO_VERSION}".encode(),
+                mismatch.encode(),
             )
-            raise ValueError(f"Unsupported protocol version: {proto_ver} (expected {PROTO_VERSION})")
+            raise ValueError(mismatch)
 
         async with _get_handshake_semaphore():
             spake, outbound_msg = await asyncio.to_thread(create_pake_session, pairing_code)
@@ -1281,6 +1303,8 @@ async def handle_receiver_session(
         )
         if sender_confirm.get("verify") != "SENDER_OK":
             raise PermissionError("Invalid sender key confirmation.")
+        peer_app_ver = _peer_app_version(sender_confirm)
+        logger.info("Authenticated sender app version: %s", peer_app_ver)
 
         peer_pub_hex = sender_confirm.get("pub_key")
         peer_sig_hex = sender_confirm.get("sig")
@@ -1313,6 +1337,7 @@ async def handle_receiver_session(
             {
                 "verify": "RECEIVER_OK",
                 "proto_ver": PROTO_VERSION,
+                "app_ver": __version__,
                 "pub_key": pub_hex,
                 "sig": sig_hex,
                 **({"delta": True} if delta else {}),

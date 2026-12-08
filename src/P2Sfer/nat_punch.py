@@ -293,21 +293,26 @@ def _profile_nat_sync(
     primary_v4_sock: socket.socket,
     primary_v6_sock: socket.socket | None,
     enable_stun: bool = True,
+    cached_profile: NatProfile | None = None,
+    skip_ipv6_probe: bool = False,
 ) -> NatProfile:
     """
     Measure live NAT behavior directly on the primary UDP socket that will be used
     for punching, plus a lightweight 6-probe sequential check if Symmetric NAT is seen.
     """
     profile = NatProfile(
-        mapping_type="LOCAL_ONLY",
+        mapping_type=cached_profile.mapping_type if cached_profile else "LOCAL_ONLY",
         lan_ips=_collect_local_lan_ips(),
         lan_port=primary_v4_sock.getsockname()[1],
+        dominant_stride=cached_profile.dominant_stride if cached_profile else None,
+        pba_block_start=cached_profile.pba_block_start if cached_profile else None,
+        pba_block_size=cached_profile.pba_block_size if cached_profile else None,
     )
     if not enable_stun:
         return profile
 
     # 1. Check global IPv6 STUN reachability
-    if primary_v6_sock is not None:
+    if primary_v6_sock is not None and not skip_ipv6_probe:
         for host, port in DEFAULT_STUN_SERVERS[:2]:
             try:
                 infos = socket.getaddrinfo(host, port, socket.AF_INET6, socket.SOCK_DGRAM)
@@ -337,6 +342,16 @@ def _profile_nat_sync(
             logger.debug("IPv4 STUN DNS lookup failed for %s: %s", host, exc)
 
     if not resolved_v4:
+        return profile
+
+    if cached_profile is not None:
+        for sip, sport in resolved_v4[:3]:
+            res = _stun_probe_sync(primary_v4_sock, sip, sport, timeout=1.4)
+            if res is not None:
+                profile.ext_ip, profile.ext_port = res
+                if profile.mapping_type == "LOCAL_ONLY":
+                    profile.mapping_type = "EIM_CONE"
+                return profile
         return profile
 
     # 3. EIM (Cone) vs EDM (Symmetric) mapping test on primary_v4_sock
@@ -800,6 +815,8 @@ async def execute_prasp_punch(
 async def profile_local_nat(
     *,
     enable_stun: bool = True,
+    cached_profile: NatProfile | None = None,
+    skip_ipv6_probe: bool = False,
 ) -> tuple[NatProfile, socket.socket, socket.socket | None]:
     """
     Bind primary UDP IPv4 (and optional IPv6) sockets and profile local NAT behavior
@@ -819,7 +836,14 @@ async def profile_local_nat(
             v6_sock = None
 
     try:
-        profile = await asyncio.to_thread(_profile_nat_sync, v4_sock, v6_sock, enable_stun)
+        profile = await asyncio.to_thread(
+            _profile_nat_sync,
+            v4_sock,
+            v6_sock,
+            enable_stun,
+            cached_profile,
+            skip_ipv6_probe,
+        )
         return profile, v4_sock, v6_sock
     except Exception:
         v4_sock.close()

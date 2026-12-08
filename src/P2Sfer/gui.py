@@ -77,7 +77,7 @@ from .smart_wan import (
     smart_accept_receiver,
     smart_connect_sender,
 )
-from .wan_direct import RelayOptInConfig
+from .wan_direct import RelayOptInConfig, prewarm_network_cache
 from .wan_resilient import direct_receive_file, direct_send_file, direct_standalone_chat
 
 try:
@@ -3036,6 +3036,7 @@ def main() -> None:
     async def _run_app() -> None:
         window.closed_event = asyncio.Event()
         window.show()
+        window.spawn_task(prewarm_network_cache())
         await window.closed_event.wait()
         await window.shutdown_async()
 
