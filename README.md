@@ -104,6 +104,13 @@ bandit -r src/ research/
 
 ---
 
+## Download Executable
+
+You can download the ready-to-run Windows package directly from the latest release:
+**[Download P2Sfer (Latest Release — v3.1.1)](https://github.com/iwas5/P2Sfer/releases/latest)**
+
+---
+
 ## License
 
 Copyright (C) 2026 P2P Zero-Trust Contributors.
