@@ -4,7 +4,7 @@ Audited build script for P2P Zero-Trust v3.0 (PySide6 + qasync + segno).
 Audit fixes for Windows build-time blocking:
 1. Removed `--version-file` (avoids PE resource mutation & unsigned pywin32 loads during build).
 2. Excluded `zeroconf` completely (discovery.py already uses pure-Python UDP LAN discovery).
-3. Removed `_clean_binaries.pkg` and hidden PowerShell bypass commands from Start_P2P_Transfer.bat.
+3. Removed `_clean_binaries.pkg` and hidden PowerShell bypass commands from Start_P2Sfer.bat.
 4. Signs ONLY `NotSigned` binaries (never overwrites Microsoft or PSF vendor signatures).
 5. Supports `--portable-only` mode: skips PyInstaller entirely and builds a 100% PSF-signed
    `pythonw.exe` portable folder when Windows Application Control blocks PyInstaller's bootloader.
@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 
 EXE_NAME = "P2Sfer"
+ROOT_DIR = Path(__file__).resolve().parent
 
 ENTRY_CODE = '''"""Clean windowed entry wrapper with NullStream guard, WinDLL preloading, and crash log."""
 import ctypes
@@ -150,10 +151,10 @@ if sys.platform == "win32":
 
 if __name__ == "__main__":
     if len(sys.argv) == 1:
-        from p2p_lan.gui import main as gui_main
+        from P2Sfer.gui import main as gui_main
         gui_main()
     else:
-        from p2p_lan.cli import main as cli_main
+        from P2Sfer.cli import main as cli_main
         cli_main()
 '''
 
@@ -278,7 +279,7 @@ def _force_unlock_and_clean_dist(exe_name: str) -> None:
         )
         time.sleep(0.3)
 
-    dist_root = Path("dist")
+    dist_root = ROOT_DIR / "dist"
     target = dist_root / exe_name
 
     if dist_root.is_dir():
@@ -290,7 +291,7 @@ def _force_unlock_and_clean_dist(exe_name: str) -> None:
 
     trash_dir = dist_root / f".locked_{int(time.time() * 1000)}"
 
-    def _onerror(func, path, _exc_info):
+    def _onexc(func, path, _exc):
         try:
             os.chmod(path, stat.S_IWRITE)
             func(path)
@@ -302,7 +303,10 @@ def _force_unlock_and_clean_dist(exe_name: str) -> None:
             except OSError:
                 pass
 
-    shutil.rmtree(target, onerror=_onerror)
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(target, onexc=_onexc)
+    else:
+        shutil.rmtree(target, onerror=_onexc)
     if target.exists():
         try:
             target.rename(dist_root / f".locked_dir_{int(time.time() * 1000)}")
@@ -425,9 +429,9 @@ def _copy_lean_pyside(site_dirs: list[Path], internal_dir: Path, copy_binaries: 
 def _prepare_psf_fallback_launcher(
     dist_dir: Path, internal_dir: Path, exe_name: str, portable_only: bool = False
 ) -> None:
-    src_pkg = Path("src") / "p2p_lan"
+    src_pkg = ROOT_DIR / "src" / "P2Sfer"
     if src_pkg.is_dir():
-        shutil.copytree(src_pkg, internal_dir / "p2p_lan", dirs_exist_ok=True)
+        shutil.copytree(src_pkg, internal_dir / "P2Sfer", dirs_exist_ok=True)
 
     site_dirs = _all_site_packages_dirs()
     for pkg_name in (
@@ -445,6 +449,16 @@ def _prepare_psf_fallback_launcher(
             if cand.is_dir():
                 shutil.copytree(cand, internal_dir / pkg_name, dirs_exist_ok=True)
                 break
+
+    for site_pkgs in site_dirs:
+        hkdf_file = site_pkgs / "hkdf.py"
+        if hkdf_file.is_file():
+            shutil.copy2(hkdf_file, internal_dir / "hkdf.py")
+            break
+
+    assets_src = ROOT_DIR / "assets"
+    if assets_src.is_dir():
+        shutil.copytree(assets_src, internal_dir / "assets", dirs_exist_ok=True)
 
     _copy_lean_pyside(site_dirs, internal_dir, copy_binaries=portable_only)
 
@@ -480,7 +494,7 @@ def _prepare_psf_fallback_launcher(
     signed_entry = internal_dir / "_signed_entry.py"
     signed_entry.write_text(ENTRY_CODE, encoding="utf-8")
 
-    launcher = dist_dir / "Start_P2P_Transfer.bat"
+    launcher = dist_dir / "Start_P2Sfer.bat"
     launcher.write_text(
         "@echo off\r\n"
         "if exist \"%~dp0_internal\\pythonw.exe\" (\r\n"
@@ -540,10 +554,19 @@ if ($cert) {{
 
 
 def build_executable(portable_only: bool = False, create_zip: bool = True) -> None:
+    os.chdir(ROOT_DIR)
     exe_name = EXE_NAME
+    icon_path = ROOT_DIR / "assets" / "p2sfer.ico"
+    logo_path = ROOT_DIR / "assets" / "p2sfer_logo.png"
+    if not portable_only:
+        for asset in (icon_path, logo_path):
+            if not asset.is_file():
+                print(f"[ERROR] Required PyInstaller asset not found: {asset}")
+                raise SystemExit(1)
+
     _force_unlock_and_clean_dist(exe_name)
 
-    dist_dir = Path("dist") / exe_name
+    dist_dir = ROOT_DIR / "dist" / exe_name
     internal_dir = dist_dir / "_internal"
     runtime_dlls = _find_python_runtime_dlls()
 
@@ -570,12 +593,16 @@ def build_executable(portable_only: bool = False, create_zip: bool = True) -> No
             "--windowed",
             "--name",
             exe_name,
+            "--icon",
+            str(icon_path),
+            "--add-data",
+            f"{logo_path};assets",
             "--workpath",
             str(work_path),
             "--paths",
             os.path.abspath("src"),
             "--collect-submodules",
-            "p2p_lan",
+            "P2Sfer",
             "--collect-all",
             "cryptography",
             "--collect-all",
@@ -603,35 +630,35 @@ def build_executable(portable_only: bool = False, create_zip: bool = True) -> No
             "--hidden-import",
             "tqdm",
             "--hidden-import",
-            "p2p_lan.config",
+            "P2Sfer.config",
             "--hidden-import",
-            "p2p_lan.security",
+            "P2Sfer.security",
             "--hidden-import",
-            "p2p_lan.chunker",
+            "P2Sfer.chunker",
             "--hidden-import",
-            "p2p_lan.protocol",
+            "P2Sfer.protocol",
             "--hidden-import",
-            "p2p_lan.discovery",
+            "P2Sfer.discovery",
             "--hidden-import",
-            "p2p_lan.cli",
+            "P2Sfer.cli",
             "--hidden-import",
-            "p2p_lan.gui",
+            "P2Sfer.gui",
             "--hidden-import",
-            "p2p_lan.connect",
+            "P2Sfer.connect",
             "--hidden-import",
-            "p2p_lan.chat",
+            "P2Sfer.chat",
             "--hidden-import",
-            "p2p_lan.relay",
+            "P2Sfer.relay",
             "--hidden-import",
-            "p2p_lan.wan",
+            "P2Sfer.wan",
             "--hidden-import",
-            "p2p_lan.smart_wan",
+            "P2Sfer.smart_wan",
             "--hidden-import",
-            "p2p_lan.web_portal",
+            "P2Sfer.web_portal",
         ]
 
-        if (Path("src") / "p2p_lan" / "ticket.py").is_file():
-            cmd.extend(["--hidden-import", "p2p_lan.ticket"])
+        if (ROOT_DIR / "src" / "P2Sfer" / "ticket.py").is_file():
+            cmd.extend(["--hidden-import", "P2Sfer.ticket"])
 
         for mod in UNUSED_MODULES:
             cmd.extend(["--exclude-module", mod])
@@ -656,12 +683,12 @@ def build_executable(portable_only: bool = False, create_zip: bool = True) -> No
                 shutil.rmtree(work_path, ignore_errors=True)
     # Bundle license and project documentation with the binary distribution.
     for doc_name in ("LICENSE", "README.md", "SECURITY.md"):
-        src_doc = Path(doc_name)
+        src_doc = ROOT_DIR / doc_name
         if src_doc.is_file():
             shutil.copy2(src_doc, dist_dir / doc_name)
     if create_zip:
         time.sleep(0.5)
-        zip_out = Path("dist") / f"{exe_name}_Ready.zip"
+        zip_out = ROOT_DIR / "dist" / f"{exe_name}_Ready.zip"
         if zip_out.exists():
             zip_out.unlink()
         shutil.make_archive(str(zip_out.with_suffix("")), "zip", dist_dir)
@@ -670,7 +697,7 @@ def build_executable(portable_only: bool = False, create_zip: bool = True) -> No
     print(f"\n[Build] Success! Folder ready at: .\\dist\\{exe_name}")
     if not portable_only:
         print(f"[Build] Direct Signed EXE: .\\dist\\{exe_name}\\{exe_name}.exe")
-    print(f"[Build] Clean PSF-Signed Launcher: .\\dist\\{exe_name}\\Start_P2P_Transfer.bat")
+    print(f"[Build] Clean PSF-Signed Launcher: .\\dist\\{exe_name}\\Start_P2Sfer.bat")
 
 
 if __name__ == "__main__":
@@ -683,7 +710,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--no-zip",
         action="store_true",
-        help="Skip creating dist/P2P_ZeroTrust_LAN_Ready.zip.",
+        help="Skip creating dist/P2Sfer_Ready.zip.",
     )
     args = parser.parse_args()
     build_executable(portable_only=args.portable_only, create_zip=not args.no_zip)
