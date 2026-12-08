@@ -45,3 +45,5 @@ research/my_network.json
 .idea/
 .DS_Store
 Thumbs.db
+
+*.spec
