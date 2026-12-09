@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/p2sfer_logo.png" width="128"></p>
 
-# P2P Zero-Trust Transfer
+# P2Sfer — Zero-Trust P2P Transfer
 
 **Private, zero-relay-by-default peer-to-peer file sharing, folder sync, and encrypted chat — built for massive transfers (up to 120 GB) across local LANs and real-world WAN NAT/CGNATs.**
 
@@ -69,8 +69,8 @@ Measured on Windows 11 (Python 3.15, 16 MiB payload, 100% BLAKE2b integrity veri
 
 ### 1. Install From Source
 ```bash
-git clone https://github.com/iwas5/p2p-zero-trust.git
-cd p2p-zero-trust
+git clone [https://github.com/iwas5/P2Sfer.git](https://github.com/iwas5/P2Sfer.git)
+cd P2Sfer
 pip install -e .
 ```
 
