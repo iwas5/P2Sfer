@@ -9,7 +9,7 @@ description = "P2Sfer — Zero-Trust P2P LAN/WAN File Transfer & Encrypted Chat 
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }
 requires-python = ">=3.10"
-authors = [{ name = "Your Name or GitHub Handle" }]
+authors = [{ name = "Abdullah AL-Rashidi" }]
 keywords = ["p2p", "file-transfer", "encryption", "spake2", "aes-gcm", "zero-trust", "pyside6"]
 classifiers = [
     "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
