@@ -69,7 +69,7 @@ Measured on Windows 11 (Python 3.15, 16 MiB payload, 100% BLAKE2b integrity veri
 
 ### 1. Install From Source
 ```bash
-git clone [https://github.com/iwas5/P2Sfer.git](https://github.com/iwas5/P2Sfer.git)
+git clone https://github.com/iwas5/P2Sfer.git
 cd P2Sfer
 pip install -e .
 ```
@@ -82,11 +82,14 @@ p2sfer-gui
 ### 3. Direct-WAN CLI (Zero-Relay Default)
 ```bash
 # Receiver (prints a private Ticket):
-p2sfer receive --wan-direct --save-dir ./downloads
+p2sfer receive --wan --save-dir ./downloads
 
 # Sender (paste the Ticket):
-p2sfer send ./large_archive.zip --wan-direct --ticket "<mailbox>:<5-word-code>"
+p2sfer send ./large_archive.zip --wan --ticket "<mailbox>:<5-word-code>"
 ```
+`--wan-direct` remains available as a compatibility alias for `--wan`. Direct-WAN
+receiver mode supports automatic reconnect/resume; `--keep-alive` is not supported
+in this mode. `--smart` remains a separate Smart-WAN option.
 
 ### 4. Inspect Your NAT Type (Anonymized)
 ```bash
