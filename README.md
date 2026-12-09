@@ -113,5 +113,5 @@ You can download the ready-to-run Windows package directly from the latest relea
 
 ## License
 
-Copyright (C) 2026 P2P Zero-Trust Contributors.
+Copyright (C) 2026 iwas5 / P2Sfer Contributors.
 This program is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License v3.0 or later**. See [LICENSE](LICENSE) for details.
