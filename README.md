@@ -75,7 +75,7 @@ pip install -e .
 ```
 ### 2. Launch the Desktop GUI
 p2sfer-gui
-# or: python -m P2Sfer.gui
+or: python -m P2Sfer.gui
 ```
 ### 3. Direct-WAN CLI (Zero-Relay Default)
 # Receiver (prints a private Ticket):
